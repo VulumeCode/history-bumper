@@ -68,6 +68,7 @@ browser.tabs.onActivated.addListener(async (activeInfo) => {
 );
 
 browser.windows.onFocusChanged.addListener(async (windowId) => {
+  if (windowId === browser.windows.WINDOW_ID_NONE) return; // Firefox lost focus; windows.get(-1) rejects
   if (settingsCache.onActivated) {
     console.log("Newly focused window: ", windowId);
     const win = await browser.windows.get(windowId);
