@@ -39,9 +39,11 @@ browser.storage.onChanged.addListener(async (_changes, area) => {
 
 
 
-var allTabs;
+// Current URL per tab, so a closed tab bumps the page it was on, not a stale one.
+const tabUrls = {};
 
-browser.tabs.query({}).then((tabs) => allTabs = tabs);
+browser.tabs.query({}).then((tabs) => tabs.forEach((t) => tabUrls[t.id] ??= t.url));
+browser.tabs.onUpdated.addListener((tabId, _changeInfo, tab) => tabUrls[tabId] = tab.url, { properties: ["url"] });
 
 async function bump(url) {
   if (!url.match(/^about:/)) {
@@ -53,8 +55,6 @@ async function bump(url) {
     )
     console.log("bumped", url);
   }
-
-  allTabs = await browser.tabs.query({});
 }
 
 
@@ -80,11 +80,12 @@ browser.windows.onFocusChanged.addListener(async (windowId) => {
 });
 
 browser.tabs.onRemoved.addListener((tabId, removeInfo) => {
-  if (settingsCache.onClosed) {
+  const url = tabUrls[tabId];
+  delete tabUrls[tabId];
+  if (url && settingsCache.onClosed) {
     if (!removeInfo.isWindowClosing || settingsCache.onWindowClosed) {
-      const removedTab = allTabs.find(t => t.id == tabId);
-      console.log("onRemoved", removedTab.title, removeInfo)
-      bump(removedTab.url)
+      console.log("onRemoved", url, removeInfo)
+      bump(url)
     }
   }
 })
